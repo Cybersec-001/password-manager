@@ -34,8 +34,27 @@ def decrypt_password(encrypted_password, key):
     return Fernet(key).decrypt(encrypted_password.encode()).decode()
 
 
+def connect_db():
+    """Open the vault database, keeping the file private.
+
+    sqlite3 creates the file with whatever the process umask allows, which
+    on a shared machine can leave it readable by every user. The passwords
+    in it are encrypted, but the site and username columns are not, so the
+    file is tightened to owner-only when it is opened, and re-tightened if
+    it was already loose.
+    """
+    conn = sqlite3.connect(DB_FILE)
+    try:
+        os.chmod(DB_FILE, 0o600)
+    except OSError:
+        # A filesystem without permission bits, or a read-only mount, is not
+        # a reason to stop working; the key file still protects the contents.
+        pass
+    return conn
+
+
 def init_db():
-    with sqlite3.connect(DB_FILE) as conn:
+    with connect_db() as conn:
         conn.execute("CREATE TABLE IF NOT EXISTS passwords (site TEXT, username TEXT, password TEXT)")
 
 
@@ -44,7 +63,7 @@ def store_entry(site, username, password, key):
     if not site or not username or not password:
         raise ValueError("Site, username and password are required.")
     encrypted = encrypt_password(password, key)
-    with sqlite3.connect(DB_FILE) as conn:
+    with connect_db() as conn:
         if conn.execute("SELECT 1 FROM passwords WHERE site = ?", (site,)).fetchone():
             conn.execute("UPDATE passwords SET username = ?, password = ? WHERE site = ?",
                          (username, encrypted, site))
@@ -53,14 +72,14 @@ def store_entry(site, username, password, key):
 
 
 def read_entry(site, key):
-    with sqlite3.connect(DB_FILE) as conn:
+    with connect_db() as conn:
         row = conn.execute("SELECT username, password FROM passwords WHERE site = ?",
                            (site.strip(),)).fetchone()
     return (row[0], decrypt_password(row[1], key)) if row else None
 
 
 def list_entries(query=""):
-    with sqlite3.connect(DB_FILE) as conn:
+    with connect_db() as conn:
         rows = conn.execute("SELECT DISTINCT site, username FROM passwords ORDER BY site COLLATE NOCASE").fetchall()
     return [row for row in rows if query.lower() in (row[0] + " " + row[1]).lower()]
 
