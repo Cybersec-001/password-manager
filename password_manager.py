@@ -84,6 +84,13 @@ def list_entries(query=""):
     return [row for row in rows if query.lower() in (row[0] + " " + row[1]).lower()]
 
 
+def site_exists(site):
+    """True when an account is already saved for this site."""
+    with connect_db() as conn:
+        row = conn.execute("SELECT 1 FROM passwords WHERE site = ?", (site.strip(),)).fetchone()
+    return row is not None
+
+
 def delete_entry(site):
     """Remove a saved account. True when there was a row to remove."""
     with connect_db() as conn:
@@ -177,6 +184,12 @@ class PasswordManager:
         self.status.set("Password field cleared.")
 
     def save(self):
+        site = self.fields["Site"].get().strip()
+        # Entries are keyed by site, so saving the same site again replaces
+        # the account that was there. Say so before it disappears.
+        if site and site_exists(site) and not messagebox.askyesno(
+                "Replace entry", "An entry for " + site + " is already saved. Replace it?"):
+            return
         try:
             store_entry(*(self.fields[n].get() for n in ("Site", "Username", "Password")), self.key)
             self.clear()
