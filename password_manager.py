@@ -62,6 +62,10 @@ def store_entry(site, username, password, key):
     site, username = site.strip(), username.strip()
     if not site or not username or not password:
         raise ValueError("Site, username and password are required.")
+    if not password.strip():
+        # Spaces alone pass the "required" check and then save a password
+        # nobody can type on purpose; almost always a slip in the field.
+        raise ValueError("The password cannot be blank.")
     encrypted = encrypt_password(password, key)
     with connect_db() as conn:
         if conn.execute("SELECT 1 FROM passwords WHERE site = ?", (site,)).fetchone():
