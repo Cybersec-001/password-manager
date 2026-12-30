@@ -221,7 +221,11 @@ class PasswordManager:
     def generate(self):
         self.clear()
         self.fields["Password"].insert(0, generate_password())
-        self.status.set("20-character password generated. Save entry to store it.")
+        # A generated password nobody can read is useless: show it, and hide it
+        # again on the same timer the retrieve button uses.
+        self.fields["Password"].configure(show="")
+        self.hide_job = self.root.after(15000, self.clear)
+        self.status.set("20-character password generated. It stays visible for 15 seconds; save the entry to store it.")
 
 
 def main():
