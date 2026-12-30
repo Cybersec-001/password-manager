@@ -56,11 +56,18 @@ class GuiEdgeTests(unittest.TestCase):
         gui.hide_job = "job-9"
         gui.generate()
         root.after_cancel.assert_called_once_with("job-9")
-        self.assertIsNone(gui.hide_job)
+        # The old job is cancelled and the reveal gets its own timer.
+        self.assertEqual(gui.hide_job, root.after.return_value)
         inserted = gui.fields["Password"].insert.call_args[0][1]
         self.assertEqual(len(inserted), 20)
+        # The generated password is shown, not left masked, and hides again on
+        # the same 15-second timer the retrieve button uses.
+        gui.fields["Password"].configure.assert_called_with(show="")
+        self.assertEqual(root.after.call_args[0][0], 15000)
+        self.assertEqual(gui.hide_job, root.after.return_value)
         self.assertEqual(gui.status.set.call_args[0][0],
-                         "20-character password generated. Save entry to store it.")
+                         "20-character password generated. It stays visible for 15 seconds; "
+                         "save the entry to store it.")
 
 
 if __name__ == "__main__":
