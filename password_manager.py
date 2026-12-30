@@ -84,6 +84,13 @@ def list_entries(query=""):
     return [row for row in rows if query.lower() in (row[0] + " " + row[1]).lower()]
 
 
+def delete_entry(site):
+    """Remove a saved account. True when there was a row to remove."""
+    with connect_db() as conn:
+        cursor = conn.execute("DELETE FROM passwords WHERE site = ?", (site.strip(),))
+    return cursor.rowcount > 0
+
+
 def generate_password(length=20):
     if not isinstance(length, int) or isinstance(length, bool) or length < 1:
         raise ValueError("Password length must be a positive integer.")
@@ -128,7 +135,8 @@ class PasswordManager:
         buttons = ttk.Frame(outer)
         buttons.pack(fill="x", pady=14)
         for text, cmd, primary in (("Save entry", self.save, True), ("Retrieve", self.retrieve, False),
-                                   ("Generate", self.generate, False), ("Hide / clear", self.clear, False)):
+                                   ("Generate", self.generate, False), ("Hide / clear", self.clear, False),
+                                   ("Delete", self.delete, False)):
             ttk.Button(buttons, text=text, command=cmd, style="Primary.TButton" if primary else "TButton").pack(side="left", padx=(0, 8))
         self.search = tk.StringVar()
         search = ttk.Entry(outer, textvariable=self.search)
@@ -195,6 +203,20 @@ class PasswordManager:
             messagebox.showerror("Could not decrypt", "The key does not match this entry. Do not replace secret.key.")
         except sqlite3.Error as exc:
             messagebox.showerror("Database error", str(exc))
+
+    def delete(self):
+        site = self.fields["Site"].get().strip()
+        if not site:
+            self.status.set("Select an account or type its site to delete.")
+            return
+        if not messagebox.askyesno("Delete entry", "Delete the saved entry for " + site + "?"):
+            return
+        if delete_entry(site):
+            self.clear()
+            self.refresh()
+            self.status.set("Deleted the entry for " + site + ".")
+        else:
+            self.status.set("No entry found for this site.")
 
     def generate(self):
         self.clear()
