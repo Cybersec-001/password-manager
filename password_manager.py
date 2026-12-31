@@ -23,7 +23,14 @@ def load_key():
         except FileExistsError:
             pass
     with open(KEY_FILE, "rb") as handle:
-        return handle.read()
+        key = handle.read()
+    try:
+        # A key file made by an older copy, or by hand, can be readable by
+        # other users; whoever reads it can decrypt the whole vault.
+        os.chmod(KEY_FILE, 0o600)
+    except OSError:
+        pass
+    return key
 
 
 def encrypt_password(password, key):
