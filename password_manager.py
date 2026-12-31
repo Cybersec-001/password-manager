@@ -75,17 +75,23 @@ def store_entry(site, username, password, key):
         raise ValueError("The password cannot be blank.")
     encrypted = encrypt_password(password, key)
     with connect_db() as conn:
-        if conn.execute("SELECT 1 FROM passwords WHERE site = ?", (site,)).fetchone():
+        # Sites are matched without regard to case: "Example.com" and
+        # "example.com" are the same site, and storing both made two
+        # entries that looked identical in the list.
+        existing = conn.execute(
+            "SELECT site FROM passwords WHERE site = ? COLLATE NOCASE", (site,)).fetchone()
+        if existing:
             conn.execute("UPDATE passwords SET username = ?, password = ? WHERE site = ?",
-                         (username, encrypted, site))
+                         (username, encrypted, existing[0]))
         else:
             conn.execute("INSERT INTO passwords VALUES (?, ?, ?)", (site, username, encrypted))
 
 
 def read_entry(site, key):
     with connect_db() as conn:
-        row = conn.execute("SELECT username, password FROM passwords WHERE site = ?",
-                           (site.strip(),)).fetchone()
+        row = conn.execute(
+            "SELECT username, password FROM passwords WHERE site = ? COLLATE NOCASE",
+            (site.strip(),)).fetchone()
     return (row[0], decrypt_password(row[1], key)) if row else None
 
 
@@ -98,14 +104,16 @@ def list_entries(query=""):
 def site_exists(site):
     """True when an account is already saved for this site."""
     with connect_db() as conn:
-        row = conn.execute("SELECT 1 FROM passwords WHERE site = ?", (site.strip(),)).fetchone()
+        row = conn.execute(
+            "SELECT 1 FROM passwords WHERE site = ? COLLATE NOCASE", (site.strip(),)).fetchone()
     return row is not None
 
 
 def delete_entry(site):
     """Remove a saved account. True when there was a row to remove."""
     with connect_db() as conn:
-        cursor = conn.execute("DELETE FROM passwords WHERE site = ?", (site.strip(),))
+        cursor = conn.execute(
+            "DELETE FROM passwords WHERE site = ? COLLATE NOCASE", (site.strip(),))
     return cursor.rowcount > 0
 
 
