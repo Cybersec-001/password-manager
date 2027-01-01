@@ -267,7 +267,12 @@ def main():
         init_db()
     except (OSError, ValueError, sqlite3.Error) as exc:
         raise SystemExit(f"Could not open local vault: {exc}. Keep existing key/database files intact.") from exc
-    root = tk.Tk()
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        # No display (a server, or a terminal over ssh without X): say what
+        # is missing instead of dumping a Tcl traceback.
+        raise SystemExit(f"Could not open a window: {exc}. This app needs a graphical display.") from exc
     PasswordManager(root, key)
     root.mainloop()
 
