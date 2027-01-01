@@ -117,9 +117,16 @@ def delete_entry(site):
     return cursor.rowcount > 0
 
 
+MAX_PASSWORD_LENGTH = 1024
+
+
 def generate_password(length=20):
     if not isinstance(length, int) or isinstance(length, bool) or length < 1:
         raise ValueError("Password length must be a positive integer.")
+    if length > MAX_PASSWORD_LENGTH:
+        # A huge length builds the whole string in memory; nothing a site
+        # accepts is anywhere near this long.
+        raise ValueError(f"Password length must be at most {MAX_PASSWORD_LENGTH}.")
     alphabet = string.ascii_letters + string.digits + "!@#%+-"
     return "".join(secrets.choice(alphabet) for _ in range(length))
 
